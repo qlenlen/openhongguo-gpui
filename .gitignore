@@ -1,0 +1,6 @@
+/target/
+/dist/
+/bridge/ohg-bridge
+/bridge/ohg-bridge.exe
+anonymous*.json
+.DS_Store

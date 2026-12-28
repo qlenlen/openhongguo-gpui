@@ -1,0 +1,78 @@
+name: Release openhongguo-gpui
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build macOS release bundle
+        run: make build
+      - name: Package macOS arm64 zip
+        run: |
+          cd dist
+          zip -r ../openhongguo-gpui-macos-arm64.zip openhongguo-gpui ohg-bridge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openhongguo-gpui-macos-arm64
+          path: openhongguo-gpui-macos-arm64.zip
+
+  build-linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux GPUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev \
+            libfontconfig1-dev libwayland-dev libxcb1-dev libxcb-render0-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libasound2-dev libvulkan-dev libssl-dev
+      - name: Build Linux release bundle
+        run: make build
+      - name: Package Linux x86_64 tar.gz
+        run: |
+          cd dist
+          tar -czf ../openhongguo-gpui-linux-x86_64.tar.gz openhongguo-gpui ohg-bridge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openhongguo-gpui-linux-x86_64
+          path: openhongguo-gpui-linux-x86_64.tar.gz
+
+  release:
+    needs: [build-macos-arm64, build-linux-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: "openhongguo-gpui ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
+          generate_release_notes: true
+          files: |
+            release-assets/*.zip
+            release-assets/*.tar.gz
